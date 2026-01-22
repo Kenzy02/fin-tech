@@ -38,13 +38,16 @@ module "network" {
   availability_zones  = ["us-east-1a", "us-east-1b"]
   project_name        = var.project_name
   environment         = var.environment
+  vpc_endpoints_sg_id = module.security.vpc_endpoints_sg_id
 }
 
 module "security" {
-  source       = "./modules/security"
-  vpc_id       = module.network.vpc_id
-  project_name = var.project_name
-  environment  = var.environment
+  source           = "./modules/security"
+  vpc_id           = module.network.vpc_id
+  project_name     = var.project_name
+  environment      = var.environment
+  db_password      = var.db_password
+  redis_auth_token = var.redis_auth_token
 }
 
 module "database" {
@@ -56,21 +59,43 @@ module "database" {
   kms_key_arn           = module.security.kms_key_arn
   project_name          = var.project_name
   environment           = var.environment
-  db_password           = "SecurePassword123!456" # Ideally from a variable or random provider
-  redis_auth_token      = "SecureRedisToken123!456"
+  db_password           = var.db_password
+  redis_auth_token      = var.redis_auth_token
 }
 
 module "compute" {
-  source                = "./modules/compute"
-  vpc_id                = module.network.vpc_id
-  public_subnet_ids     = module.network.public_subnet_ids
+  source                 = "./modules/compute"
+  vpc_id                 = module.network.vpc_id
+  public_subnet_ids      = module.network.public_subnet_ids
   private_app_subnet_ids = module.network.private_app_subnet_ids
-  alb_sg_id             = module.security.alb_sg_id
-  ecs_tasks_sg_id       = module.security.ecs_tasks_sg_id
-  execution_role_arn    = module.security.ecs_task_execution_role_arn
-  task_role_arn         = module.security.ecs_task_role_arn
-  project_name          = var.project_name
-  environment           = var.environment
-  container_image       = "868084983845.dkr.ecr.us-east-1.amazonaws.com/fintech-global-api:latest"
-  container_port        = 8080
+  alb_sg_id              = module.security.alb_sg_id
+  ecs_tasks_sg_id        = module.security.ecs_tasks_sg_id
+  execution_role_arn     = module.security.ecs_task_execution_role_arn
+  task_role_arn          = module.security.ecs_task_role_arn
+  project_name           = var.project_name
+  environment            = var.environment
+  container_image        = var.container_image
+  container_port         = var.container_port
+}
+
+module "storage" {
+  source            = "./modules/storage"
+  project_name      = var.project_name
+  environment_lower = lower(var.environment)
+  kms_key_arn       = module.security.kms_key_arn
+}
+
+module "monitoring" {
+  source           = "./modules/monitoring"
+  project_name     = var.project_name
+  ecs_cluster_name = module.compute.ecs_cluster_name
+  ecs_service_name = module.compute.ecs_service_name
+  alb_arn_suffix   = module.compute.alb_arn_suffix
+}
+
+module "governance" {
+  source           = "./modules/governance"
+  project_name     = var.project_name
+  logs_bucket_name = module.storage.logs_bucket_name
+  config_role_arn  = module.security.config_role_arn
 }

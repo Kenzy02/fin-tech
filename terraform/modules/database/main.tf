@@ -47,10 +47,10 @@ resource "aws_rds_cluster_instance" "reader" {
 
 # DynamoDB
 resource "aws_dynamodb_table" "sessions" {
-  name           = "${var.project_name}-sessions"
-  billing_mode   = "PAY_PER_REQUEST" # Simplified for demo, can be provisioned with autoscaling
-  hash_key       = "userId"
-  range_key      = "sessionId"
+  name         = "${var.project_name}-sessions"
+  billing_mode = "PAY_PER_REQUEST" # Simplified for demo, can be provisioned with autoscaling
+  hash_key     = "userId"
+  range_key    = "sessionId"
 
   attribute {
     name = "userId"
@@ -75,6 +75,46 @@ resource "aws_dynamodb_table" "sessions" {
   }
 }
 
+resource "aws_dynamodb_table" "accounts" {
+  name         = "${var.project_name}-accounts"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "accountId"
+
+  attribute {
+    name = "accountId"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = var.kms_key_arn
+  }
+
+  tags = {
+    Name = "${var.project_name}-accounts-table"
+  }
+}
+
+resource "aws_dynamodb_table" "transactions_cache" {
+  name         = "${var.project_name}-transactions-cache"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "transactionId"
+
+  attribute {
+    name = "transactionId"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = var.kms_key_arn
+  }
+
+  tags = {
+    Name = "${var.project_name}-transactions-cache-table"
+  }
+}
+
 # ElastiCache Redis
 resource "aws_elasticache_subnet_group" "redis" {
   name       = "${var.project_name}-redis-subnets"
@@ -82,19 +122,19 @@ resource "aws_elasticache_subnet_group" "redis" {
 }
 
 resource "aws_elasticache_replication_group" "redis" {
-  replication_group_id          = "${var.project_name}-redis"
-  description                   = "Redis cluster for caching"
-  node_type                     = "cache.r6g.large"
-  num_cache_clusters            = 2
-  parameter_group_name         = "default.redis7"
-  port                          = 6379
-  subnet_group_name             = aws_elasticache_subnet_group.redis.name
-  security_group_ids            = [var.redis_sg_id]
-  at_rest_encryption_enabled    = true
-  transit_encryption_enabled   = true
-  auth_token                    = var.redis_auth_token
-  automatic_failover_enabled    = true
-  multi_az_enabled              = true
+  replication_group_id       = "${var.project_name}-redis"
+  description                = "Redis cluster for caching"
+  node_type                  = "cache.r6g.large"
+  num_cache_clusters         = 2
+  parameter_group_name       = "default.redis7"
+  port                       = 6379
+  subnet_group_name          = aws_elasticache_subnet_group.redis.name
+  security_group_ids         = [var.redis_sg_id]
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  auth_token                 = var.redis_auth_token
+  automatic_failover_enabled = true
+  multi_az_enabled           = true
 
   kms_key_id = var.kms_key_arn
 

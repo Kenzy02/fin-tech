@@ -19,15 +19,26 @@ graph TD
         ECS --> DB[(Main Database: Secure Storage)]
         ECS --> Cache[(Speedy Cache: Fast Memory)]
         ECS --> Session[(Session Storage: User Memory)]
+        ECS --> Endpoints[Endpoints: Private Transit to AWS]
     end
 
-    subgraph "Safety Features"
+    subgraph "Safety & Governance"
         KMS[Encryption Keys: The Master Keys]
         IAM[Permissions: Who can do what?]
+        Secrets[Secrets: Vault for Passwords]
+        Audit[Audit: CloudTrail & Config]
+    end
+
+    subgraph "Storage & Monitoring"
+        S3[S3: Data Lake & Logs]
+        CW[CloudWatch: Alarms & Performance]
     end
 
     ECS -.-> KMS
     ECS -.-> IAM
+    ECS -.-> Secrets
+    ECS -.-> S3
+    ECS -.-> CW
 ```
 
 ---
@@ -56,6 +67,9 @@ We used **Amazon ECS with Fargate**. This is where our application "lives." It's
 
 ### 6. The Final Launch
 We built our application code into a "Container" (a portable box for code), pushed it to a private storage area (ECR), and told the platform to start running it. Finally, we verified that everything was working by visiting the public web link.
+
+### 7. Production-Grade Expansion
+We added advanced features like **AWS CloudTrail** for auditing, **AWS Secrets Manager** for vault-like password storage, and **VPC Endpoints** to keep all data traffic inside the secure AWS network.
 
 ---
 

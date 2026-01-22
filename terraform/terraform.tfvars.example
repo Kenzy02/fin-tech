@@ -1,0 +1,23 @@
+# --- Required Variables ---
+# Copy this file to terraform.tfvars and fill in the values.
+
+# Database Master Password (RDS Aurora)
+# Must be at least 8 characters.
+db_password = "ReplaceWithSecurePassword123!"
+
+# Redis Authentication Token
+# CRITICAL: Must be between 16 and 128 characters.
+# ONLY alphanumeric characters and symbols are allowed.
+# EXCLUDES: @, ", and /
+redis_auth_token = "ReplaceWithSecureRedisToken123!"
+
+# Docker Image URI (from ECR or other registry)
+container_image = "YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/fintech-global-api:latest"
+
+# Application Port
+container_port = 8080
+
+# --- Optional Overrides ---
+# aws_region   = "us-east-1"
+# project_name = "fintech-global"
+# environment  = "production"

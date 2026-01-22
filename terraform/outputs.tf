@@ -14,6 +14,14 @@ output "dynamodb_table_name" {
   value = module.database.dynamodb_table_name
 }
 
+output "accounts_table_name" {
+  value = module.database.accounts_table_name
+}
+
+output "transactions_cache_table_name" {
+  value = module.database.transactions_cache_table_name
+}
+
 output "redis_endpoint" {
   value = module.database.redis_endpoint
 }

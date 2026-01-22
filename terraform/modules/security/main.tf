@@ -14,6 +14,33 @@ resource "aws_kms_alias" "main" {
   target_key_id = aws_kms_key.main.key_id
 }
 
+# AWS Secrets Manager
+resource "aws_secretsmanager_secret" "db_password" {
+  name        = "${var.project_name}-db-password-${random_id.suffix.hex}"
+  kms_key_id  = aws_kms_key.main.arn
+  description = "Aurora database master password"
+}
+
+resource "aws_secretsmanager_secret_version" "db_password" {
+  secret_id     = aws_secretsmanager_secret.db_password.id
+  secret_string = var.db_password
+}
+
+resource "aws_secretsmanager_secret" "redis_token" {
+  name        = "${var.project_name}-redis-token-${random_id.suffix.hex}"
+  kms_key_id  = aws_kms_key.main.arn
+  description = "Redis authentication token"
+}
+
+resource "aws_secretsmanager_secret_version" "redis_token" {
+  secret_id     = aws_secretsmanager_secret.redis_token.id
+  secret_string = var.redis_auth_token
+}
+
+resource "random_id" "suffix" {
+  byte_length = 4
+}
+
 # IAM Role: ECS Task Execution Role
 resource "aws_iam_role" "ecs_task_execution_role" {
   name = "${var.project_name}-ecs-task-execution-role"
@@ -55,6 +82,58 @@ resource "aws_iam_role" "ecs_task_role" {
   })
 }
 
+# Enhanced IAM Policy for ECS Task Role
+resource "aws_iam_role_policy" "ecs_task_policy" {
+  name = "${var.project_name}-ecs-task-policy"
+  role = aws_iam_role.ecs_task_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:ListBucket"
+        ]
+        Effect   = "Allow"
+        Resource = "*" # Scoping down in production
+      },
+      {
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:Query",
+          "dynamodb:Scan"
+        ]
+        Effect   = "Allow"
+        Resource = "*"
+      },
+      {
+        Action = [
+          "secretsmanager:GetSecretValue",
+          "kms:Decrypt"
+        ]
+        Effect = "Allow"
+        Resource = [
+          aws_secretsmanager_secret.db_password.arn,
+          aws_secretsmanager_secret.redis_token.arn,
+          aws_kms_key.main.arn
+        ]
+      },
+      {
+        Action = [
+          "xray:PutTraceSegments",
+          "xray:PutTelemetryRecords"
+        ]
+        Effect   = "Allow"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
 # IAM Role: RDS Monitoring Role
 resource "aws_iam_role" "rds_monitoring_role" {
   name = "${var.project_name}-rds-monitoring-role"
@@ -76,6 +155,29 @@ resource "aws_iam_role" "rds_monitoring_role" {
 resource "aws_iam_role_policy_attachment" "rds_monitoring_policy" {
   role       = aws_iam_role.rds_monitoring_role.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
+}
+
+# IAM Role: AWS Config Role
+resource "aws_iam_role" "config_role" {
+  name = "${var.project_name}-config-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "config.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "config_policy" {
+  role       = aws_iam_role.config_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole"
 }
 
 # Security Groups

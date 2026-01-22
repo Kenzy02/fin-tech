@@ -33,3 +33,7 @@ output "redis_sg_id" {
 output "vpc_endpoints_sg_id" {
   value = aws_security_group.vpc_endpoints.id
 }
+
+output "config_role_arn" {
+  value = aws_iam_role.config_role.arn
+}

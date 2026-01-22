@@ -8,7 +8,55 @@ The FinTech Global Platform is a production-grade, highly available, and secure 
 ## 2. System Architecture
 The platform is deployed within a custom VPC across multiple Availability Zones to ensure high availability and fault tolerance.
 
-![WhatsApp Image 2026-01-22 at 3 15 27 PM](https://github.com/user-attachments/assets/61e85e8c-7f54-4b3a-b924-33843a76a506)
+
+```mermaid
+graph TB
+    subgraph "AWS Cloud (us-east-1)"
+        subgraph "VPC: 10.0.0.0/16"
+            IGW["Internet Gateway"]
+            
+            subgraph "Public Subnets (web-tier)"
+                ALB["Application Load Balancer"]
+                NAT["NAT Gateways"]
+            end
+
+            subgraph "Private App Subnets (app-tier)"
+                ECS["ECS Fargate Service"]
+                VPCE["VPC Endpoints (S3, ECR, DynamoDB)"]
+            end
+
+            subgraph "Private Data Subnets (data-tier)"
+                RDS["Aurora PostgreSQL Cluster"]
+                Redis["ElastiCache Redis"]
+                DDB["DynamoDB (Sessions/Accounts/Trans)"]
+            end
+        end
+
+        subgraph "Security & Management"
+            KMS["KMS: At-Rest Encryption"]
+            IAM["IAM Roles: Least Privilege"]
+            Secrets["Secrets Manager: Credential Rotation"]
+            CW["CloudWatch: Alarms & Dashboard"]
+            ECR["ECR: Scanned Images"]
+        end
+
+        subgraph "Storage & Governance"
+            S3["S3: Data Lake & Access Logs"]
+            Config["AWS Config: Compliance Rules"]
+            Trail["CloudTrail: API Audit"]
+        end
+    end
+
+    Internet((Users)) --> IGW
+    IGW --> ALB
+    ALB --> ECS
+    ECS --> RDS
+    ECS --> Redis
+    ECS --> DDB
+    ECS --> S3
+    ECS -.-> VPCE
+    ECS -.-> Secrets
+```
 
 
 ---
@@ -40,6 +88,11 @@ The platform is deployed within a custom VPC across multiple Availability Zones 
 ### Phase 5: CI/CD & Verification
 *   **Dockerization**: Developed a multi-stage Dockerfile based on `node:18-alpine` to minimize image size and attack surface.
 *   **Deployment**: Automated image build, tag, and push to ECR, followed by an ECS service update (`force-new-deployment`).
+
+### Phase 6: Governance, Monitoring & Cost Control
+*   **Infrastructure Auditing**: Enabled CloudTrail for multi-region API logging and AWS Config for continuous compliance monitoring.
+*   **Observability**: Integrated CloudWatch Alarms for system health and Amazon X-Ray for distributed transaction tracing.
+*   **Cost Management**: Implemented AWS Budgets with threshold alerts to prevent billing anomalies.
 
 ---
 

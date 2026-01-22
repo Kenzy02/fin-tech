@@ -8,45 +8,8 @@ The FinTech Global Platform is a production-grade, highly available, and secure 
 ## 2. System Architecture
 The platform is deployed within a custom VPC across multiple Availability Zones to ensure high availability and fault tolerance.
 
-```mermaid
-graph TB
-    subgraph "AWS Cloud (us-east-1)"
-        subgraph "VPC: 10.0.0.0/16"
-            IGW["Internet Gateway"]
-            
-            subgraph "Public Subnets (web-tier)"
-                ALB["Application Load Balancer"]
-            end
+![WhatsApp Image 2026-01-22 at 3 15 27 PM](https://github.com/user-attachments/assets/61e85e8c-7f54-4b3a-b924-33843a76a506)
 
-            subgraph "Private App Subnets (app-tier)"
-                ECS["ECS Fargate Service"]
-                NAT["NAT Gateways"]
-            end
-
-            subgraph "Private Data Subnets (data-tier)"
-                RDS["Aurora PostgreSQL Cluster"]
-                Redis["ElastiCache Redis"]
-                DDB["DynamoDB (Global)"]
-            end
-        end
-
-        subgraph "Security & Management"
-            KMS["KMS: At-Rest Encryption"]
-            IAM["IAM Roles: Least Privilege"]
-            CW["CloudWatch: Logging & Monitoring"]
-            ECR["ECR: Private Registry"]
-        end
-    end
-
-    Internet((Users)) --> IGW
-    IGW --> ALB
-    ALB --> ECS
-    ECS --> RDS
-    ECS --> Redis
-    ECS --> DDB
-    ECS -.-> CW
-    ECS -.-> KMS
-```
 
 ---
 

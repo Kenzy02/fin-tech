@@ -49,7 +49,6 @@ Contains the application logic and deployment instructions.
 ---
 
 ## 📄 Documentation
-*   **`documentation.md`**: A simplified implementation guide with a Mermaid-based architecture diagram for non-technical stakeholders.
 *   **`project_documentation.md`**: A professional, technical deep-dive into the system architecture and implementation phases.
 *   **`files.md`**: (This file) A detailed directory of the codebase.
 *   **`capstone-project.md`**: The original project specification and requirements.

@@ -9,54 +9,8 @@ The FinTech Global Platform is a production-grade, highly available, and secure 
 The platform is deployed within a custom VPC across multiple Availability Zones to ensure high availability and fault tolerance.
 
 
-```mermaid
-graph TB
-    subgraph "AWS Cloud (us-east-1)"
-        subgraph "VPC: 10.0.0.0/16"
-            IGW["Internet Gateway"]
-            
-            subgraph "Public Subnets (web-tier)"
-                ALB["Application Load Balancer"]
-                NAT["NAT Gateways"]
-            end
+<img width="2097" height="1106" alt="diagram-export-1-23-2026-1_51_08-PM" src="https://github.com/user-attachments/assets/86d8fae6-8cf4-43d9-b6ff-34c6676fd268" />
 
-            subgraph "Private App Subnets (app-tier)"
-                ECS["ECS Fargate Service"]
-                VPCE["VPC Endpoints (S3, ECR, DynamoDB, Secrets Manager)"]
-            end
-
-            subgraph "Private Data Subnets (data-tier)"
-                RDS["Aurora PostgreSQL Cluster"]
-                Redis["ElastiCache Redis"]
-                DDB["DynamoDB (Sessions/Accounts/Trans)"]
-            end
-        end
-
-        subgraph "Security & Management"
-            KMS["KMS: At-Rest Encryption"]
-            IAM["IAM Roles: Least Privilege"]
-            Secrets["Secrets Manager: Centralized Vault"]
-            CW["CloudWatch: Alarms & Dashboard"]
-            ECR["ECR: Scanned Images"]
-        end
-
-        subgraph "Storage & Governance"
-            S3["S3: Data Lake & Access Logs"]
-            Config["AWS Config: Continuous Compliance"]
-            Trail["CloudTrail: Multi-Region API Audit"]
-        end
-    end
-
-    Internet((Users)) --> IGW
-    IGW --> ALB
-    ALB --> ECS
-    ECS --> RDS
-    ECS --> Redis
-    ECS --> DDB
-    ECS --> S3
-    ECS -.-> VPCE
-    ECS -.-> Secrets
-```
 
 
 ---

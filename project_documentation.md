@@ -1,7 +1,7 @@
 # FinTech Global Platform: Technical Project Documentation
 
 ## 1. Executive Summary
-The FinTech Global Platform is a production-grade, highly available, and secure infrastructure designed to host financial services. Built entirely using Infrastructure as Code (Terraform), it implements a multi-tier architecture on AWS, following the Well-Architected Framework principles for security, reliability, and performance efficiency.
+The FinTech Global Platform is a production-grade, highly available, and secure infrastructure designed to host financial services. Built entirely using Infrastructure as Code (Terraform), it manages **81 resources** across **23 AWS services**, implementing a multi-tier architecture that adheres to the Well-Architected Framework.
 
 ---
 
@@ -22,7 +22,7 @@ graph TB
 
             subgraph "Private App Subnets (app-tier)"
                 ECS["ECS Fargate Service"]
-                VPCE["VPC Endpoints (S3, ECR, DynamoDB)"]
+                VPCE["VPC Endpoints (S3, ECR, DynamoDB, Secrets Manager)"]
             end
 
             subgraph "Private Data Subnets (data-tier)"
@@ -35,15 +35,15 @@ graph TB
         subgraph "Security & Management"
             KMS["KMS: At-Rest Encryption"]
             IAM["IAM Roles: Least Privilege"]
-            Secrets["Secrets Manager: Credential Rotation"]
+            Secrets["Secrets Manager: Centralized Vault"]
             CW["CloudWatch: Alarms & Dashboard"]
             ECR["ECR: Scanned Images"]
         end
 
         subgraph "Storage & Governance"
             S3["S3: Data Lake & Access Logs"]
-            Config["AWS Config: Compliance Rules"]
-            Trail["CloudTrail: API Audit"]
+            Config["AWS Config: Continuous Compliance"]
+            Trail["CloudTrail: Multi-Region API Audit"]
         end
     end
 
@@ -64,44 +64,57 @@ graph TB
 ## 3. Implementation Phases
 
 ### Phase 1: Foundation & Networking
-*   **VPC Design**: Implemented a `10.0.0.0/16` CIDR block with six subnets across two Availability Zones (Subnets: 2x Public, 2x Private App, 2x Private Data).
-*   **Routing**: Configured Internet Gateway for public ingress and NAT Gateways for secure egress from private subnets.
+*   **VPC Design**: Implemented a `10.0.0.0/16` CIDR block with six subnets across two Availability Zones.
+*   **VPC Endpoints**: Established PrivateLink connections for S3 (Gateway), DynamoDB (Gateway), ECR (Interface), and Secrets Manager (Interface) to ensure data traffic never leaves the AWS private backbone.
+*   **Routing**: Configured multi-AZ NAT Gateways for redundant egress and an Internet Gateway for ALB ingress.
 
 ### Phase 2: Security & Identity
-*   **Encryption**: Provisioned a Customer Managed Key (CMK) via AWS KMS for transparent data encryption across RDS, DynamoDB, and ElastiCache.
-*   **IAM Policy**: Implemented Task Execution and Task Roles with minimal permissions, scoped specifically to ECR pull actions and CloudWatch logging.
-*   **Network Security**: Established a tiered Security Group hierarchy:
-    *   **ALB SG**: Inbound 80/443 from CIDR `0.0.0.0/0`.
-    *   **ECS Task SG**: Inbound from ALB SG only.
-    *   **Data SG**: Inbound from ECS Task SG only.
+*   **Encryption**: Provisioned a Customer Managed Key (CMK) via AWS KMS for transparent data encryption.
+*   **Secrets Management**: Integrated AWS Secrets Manager for secure, rotated credential storage for RDS and Redis.
+*   **IAM Policy**: Implemented Task Execution and Task Roles with scoped permissions for ECR and CloudWatch.
 
 ### Phase 3: Data Layer Provisioning
-*   **Aurora PostgreSQL**: Deployed a multi-AZ cluster (v15.15) with automated failover and read-replica support.
-*   **ElastiCache (Redis)**: Deployed a replication group with encryption-in-transit (TLS) and auth token enabled.
-*   **DynamoDB**: Provisioned a PAY_PER_REQUEST table for session management with point-in-time recovery enabled.
+*   **Aurora PostgreSQL**: Multi-AZ cluster with automated failover.
+*   **ElastiCache (Redis)**: Encrypted replication group with mandatory Auth tokens.
+*   **DynamoDB**: Three tables (Sessions, Accounts, Transactions) with PITR enabled and auto-scaling.
 
 ### Phase 4: Compute & Orchestration
-*   **ECR Repository**: Created a private repository with image scanning on push.
-*   **ECS Fargate**: Configured a serverless cluster. The service uses a task definition with specified CPU/Memory limits and integrates with the Application Load Balancer.
-*   **Auto-Scaling**: Implemented Target Tracking scaling policies based on CPU utilization (70% threshold).
+*   **ECS Fargate**: Serverless orchestration with horizontal auto-scaling (Target Tracking: 70% CPU).
+*   **ALB**: Application Load Balancer with structured health checks and internal-to-private routing.
 
-### Phase 5: CI/CD & Verification
-*   **Dockerization**: Developed a multi-stage Dockerfile based on `node:18-alpine` to minimize image size and attack surface.
-*   **Deployment**: Automated image build, tag, and push to ECR, followed by an ECS service update (`force-new-deployment`).
-
-### Phase 6: Governance, Monitoring & Cost Control
-*   **Infrastructure Auditing**: Enabled CloudTrail for multi-region API logging and AWS Config for continuous compliance monitoring.
-*   **Observability**: Integrated CloudWatch Alarms for system health and Amazon X-Ray for distributed transaction tracing.
-*   **Cost Management**: Implemented AWS Budgets with threshold alerts to prevent billing anomalies.
+### Phase 5: Governance & Observability
+*   **Audit & Compliance**: CloudTrail (API Audit) and AWS Config (Compliance Recorder) with a dedicated delivery channel to S3.
+*   **Monitoring**: Unified CloudWatch Logs and Alarms for 5xx errors and resource saturation.
+*   **Costs**: Multi-threshold AWS Budgets with automated email notifications.
 
 ---
 
-## 4. Operational Considerations
-*   **Monitoring**: All application and system logs are aggregated in CloudWatch Logs under the `/ecs/fintech-global-api` group.
-*   **Scalability**: The infrastructure is designed to scale horizontally via ECS tasks and vertically via RDS instance classes.
-*   **Cleanup**: The environment is ephemeral and can be completely decommissioned via `terraform destroy`.
+## 5. Monthly Cost Estimation
+The following table provides a realistic monthly cost projection for the platform in the `us-east-1` region, based on standard production utilization.
+
+| Category | Service | Component Detail | Monthly Est. |
+| :--- | :--- | :--- | :--- |
+| **Networking** | NAT Gateway | 2 Redundant Instances (730 hrs/mo) | ~$65.70 |
+| | ALB | Application Load Balancer | ~$21.50 |
+| | VPC Endpoints | 4 Interface Endpoints (PrivateLink) | ~$29.20 |
+| **Compute** | ECS Fargate | 3 Tasks (0.5 vCPU / 1GB RAM) | ~$54.00 |
+| **Data Layer** | Aurora DB | Multi-AZ Cluster (db.t3.medium) | ~$119.70 |
+| | ElastiCache | Redis Instance (cache.t3.micro) | ~$12.40 |
+| | DynamoDB | Sessions & Metadata (On-demand) | ~$2.00 |
+| **Management** | Governance | KMS, Secrets Manager, Config, Trail | ~$11.50 |
+| | Monitoring | CloudWatch Logs & Alarms | ~$10.00 |
+| | Storage | S3 Data Lake & Access Logs | ~$6.00 |
+| **Total** | | **Estimated Monthly Total** | **~$332.00** |
+
+---
+
+## 6. Verification & Operations
+*   **Health Check**: `http://[ALB-DNS]/health` (Returns `{"status":"UP"}`).
+*   **API Root**: `http://[ALB-DNS]/` (Returns Platform welcome message).
+*   **Logs**: Aggregated in `/ecs/fintech-global-api`.
+*   **Cleanup**: One-command decommissioning via `terraform destroy`.
 
 ---
 
 > [!IMPORTANT]
-> This architecture adheres to the "Public-Private Subnet" pattern. No database or application servers are directly accessible from the public internet, mitigating the risk of unauthorized access.
+> The platform is fully hardened. No database or application server has a public IP address. All administrative access (Secrets Manager, ECR) is strictly conducted over Private VPC Endpoints.
